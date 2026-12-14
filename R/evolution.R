@@ -79,12 +79,9 @@ get_n_dim <- function(config) {
 }
 
 get_initial_solutions <- function(config) {
-    if (config$evolution$init_default) {
-        default_params <- unlist(config$sc_clustering$default, use.names =
-            FALSE)
-        default_mut_rates <- rep(0.1,
-            length(config$evolution$optimization_params))
-    }
+    default_params <- unlist(config$sc_clustering$default, use.names = FALSE)
+    default_mut_rates <- rep(0.1,
+        length(config$evolution$optimization_params))
     return(list(c(default_params, default_mut_rates)))
 }
 

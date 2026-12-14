@@ -122,7 +122,6 @@ create_config <- function(gene_column, max_iterations, mu, lambda,
     return(list(evolution = list(
             log = list(population = TRUE, stats = c("worst", "mean", "best")),
             gene_column = gene_column,
-            init_default = TRUE,
             max_iterations = max_iterations,
             mu = mu,
             lambda = lambda,
@@ -455,8 +454,8 @@ internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
 #' # run simple example with single process and fix dimensionality
 #' results_dir_2 <- file.path(tempdir(), "geneticumap-example-2")
 #' run_optimization(data_dir = data_dir, results_dir = results_dir_2,
-#'     dimensionality_min = 6, dimensionality_max = 6,
-#'     num_processes = 1, max_iterations = 2)
+#'     dimensionality_min = 6, dimensionality_max = 6, mu = 2,
+#'     lambda = 4, num_processes = 1, max_iterations = 2)
 run_optimization <- function(data_dir = NULL, se_object = NULL,
     results_dir = NULL, gene_column = 1, max_iterations = 10, mu = 5,
     lambda = 10, survival_strategy = "plus", probability_mutation = 0.3,
