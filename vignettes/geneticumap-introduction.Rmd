@@ -76,132 +76,100 @@ can be set with `qc_nfeature_min`, `qc_nfeature_max`,
 `qc_percent_mt_max`, `qc_gene_min_cells`, and `mt_gene_pattern` in
 `run_optimization()`.
 
-## Run an Optimization
+## Default Seurat workflow
 
-The examples in this vignette use the package's test dataset. Below, it is
-loaded into a `SummarizedExperiment` and passed to `se_object`. Instead,
-you can also pass the directory path to `data_dir` in `run_optimization()`.
+This standalone chapter follows the final UMAP workflow from the [Seurat PBMC3K
+guided clustering tutorial](https://satijalab.org/seurat/articles/pbmc3k_tutorial.html).
+It uses the package's example counts; the feature identifiers are anonymized,
+so mitochondrial-gene filtering is not biologically informative here.
 
-Result files are written only when `results_dir` is supplied. In that case,
-parameters, UMAP coordinates, cluster identities, and plots are saved there.
+```{r seurat-default-workflow, message=FALSE, warning=FALSE, results='hide'}
 
-```{r import-package-and-data, message=FALSE, warning=FALSE, results='hide'}
-library(geneticumap)
 
-data_dir <- system.file("extdata", "testdata", package="geneticumap")
-```
-
-## Result Files
-
-When `results_dir` is provided, the output directory contains files such as:
-
-```{r result-files, echo=FALSE}
-library(knitr)
-
-df <- data.frame(
-    File = c(
-        "seurat-params.json",
-        "umap-coordinates.tsv",
-        "cluster-identities.tsv",
-        "scatter-fitness.png",
-        "umap-static.png",
-        "umap-static-default-seurat.png",
-        "umap-interactive.html"
-    ),
-    What.it.contains = c(
-        "Selected values for the six pipeline parameters",
-        paste("One row per cell, with its barcode and two UMAP coordinates ",
-            "(`umap_1`, `umap_2`)"),
-        paste("The Seurat cluster assignment for each cell barcode. These are ",
-            "the clusters used to calculate the CH index"),
-        "CH fitness across generations",
-        "Static UMAP plot for the selected parameter set",
-        paste("Static UMAP plot using the package's default parameter set, ",
-            "for comparison"),
-        paste("Interactive UMAP for the selected settings, with cluster ",
-            "labels and hover information for top marker genes")
-    ),
-    stringsAsFactors = FALSE
+example_dir <- system.file("extdata", "testdata", package = "geneticumap")
+example_counts <- Seurat::Read10X_h5(file.path(example_dir, "data.h5"))
+bioc_data <- SingleCellExperiment::SingleCellExperiment(
+    assays = list(counts = example_counts)
 )
 
-kable(df, col.names = c("File", "What it contains"))
-```
-
-The coordinate and cluster tables can be joined by `cell_id`. Comparing the
-two static plots gives a quick visual comparison between the default and
-selected settings; open the interactive HTML file for cell-level exploration.
-
-## Use a Bioconductor Container
-
-Counts can also be imported into a `SummarizedExperiment` and passed directly
-to `run_optimization()`. When no `results_dir` is supplied, the result is
-returned in memory without writing result files.
-
-```{r import-summarized-experiment, message=FALSE, warning=FALSE}
-h5_file <- file.path(data_dir, "data.h5")
-counts <- Seurat::Read10X_h5(filename = h5_file)
-bioc_data <- SummarizedExperiment::SummarizedExperiment(
-    assays = list(counts = counts)
+seurat_default <- Seurat::CreateSeuratObject(
+    counts = SummarizedExperiment::assay(bioc_data, "counts"),
+    project = "PBMC3K",
+    min.cells = 3,
+    min.features = 200
 )
+seurat_default[["percent.mt"]] <- Seurat::PercentageFeatureSet(
+    seurat_default, pattern = "^MT-"
+)
+seurat_default <- subset(seurat_default,
+    subset = nFeature_RNA > 200 & nFeature_RNA < 2500 & percent.mt < 5)
+seurat_default <- Seurat::NormalizeData(seurat_default,
+    normalization.method = "LogNormalize", scale.factor = 10000,
+    verbose = FALSE)
+seurat_default <- Seurat::FindVariableFeatures(seurat_default,
+    selection.method = "vst",
+    nfeatures = min(2000L, nrow(seurat_default)), verbose = FALSE)
+seurat_default <- Seurat::ScaleData(seurat_default,
+    features = rownames(seurat_default), verbose = FALSE)
+seurat_default <- Seurat::RunPCA(seurat_default,
+    features = Seurat::VariableFeatures(seurat_default), verbose = FALSE)
+seurat_default <- Seurat::FindNeighbors(seurat_default, dims = 1:10,
+    verbose = FALSE)
+seurat_default <- Seurat::FindClusters(seurat_default, resolution = 0.5,
+    verbose = FALSE)
+seurat_default <- Seurat::RunUMAP(seurat_default, dims = 1:10,
+    verbose = FALSE)
 ```
 
-```{r bioc-run, message=FALSE, warning=FALSE, results='hide'}
-bioc_result <- run_optimization(
-    se_object = bioc_data,
-    mu = 2,
-    lambda = 4,
-    max_iterations = 2,
-    num_processes = 1
+```{r seurat-default-umap, fig.cap="Final UMAP from the default Seurat workflow"}
+Seurat::DimPlot(seurat_default, reduction = "umap", label = TRUE) +
+    ggplot2::ggtitle("Seurat defaults")
+```
+
+## GeneticUMAP optimization
+
+This chapter independently runs geneticUMAP on the same packaged example
+counts. It imports the data and creates its own `SingleCellExperiment`, so the
+default Seurat chapter can be omitted without changing this workflow.
+
+**Runtime note:** The settings below (`mu = 2`, `lambda = 4`, and three
+iterations) are intentionally small for a quick vignette example, not
+recommended analysis settings. For a real analysis, we recommend 10 iterations, lambda = 10 and mu = 5.
+
+```{r geneticumap-run, message=FALSE, warning=FALSE, results='hide'}
+optimization_dir <- system.file("extdata", "testdata",
+    package = "geneticumap")
+optimization_counts <- Seurat::Read10X_h5(
+    file.path(optimization_dir, "data.h5"))
+optimization_data <- SingleCellExperiment::SingleCellExperiment(
+    assays = list(counts = optimization_counts)
+)
+bioc_result <- geneticumap::run_optimization(
+    se_object = optimization_data,
+    mu = 2, # recommended: mu = 5 (set to 2 in this vignette only to reduce run time)
+    lambda = 4, # recommended: lambda = 10 (set to 4 in this vignette only to reduce run time)
+    max_iterations = 3, # recommended: max_iterations >= 10 (set to 3 in this vignette only to reduce run time)
+    num_processes = 1 # recommended: set to the number of available CPU cores for faster execution
 )
 ```
 
-The returned `SingleCellExperiment` contains the UMAP coordinates in its
-reduced dimensions and cluster identities in its cell metadata. Parameters,
-fitness scores for each generation and the marker genes of each cluster are
-stored in its metadata.
+The returned `SingleCellExperiment` stores optimized UMAP coordinates and
+cluster identities, along with the selected parameters, fitness scores, and
+cluster marker genes.
 
-```{r inspect-bioconductor-result}
-umap_coordinates <- SingleCellExperiment::reducedDim(bioc_result, "UMAP")
-cluster_identities <- SummarizedExperiment::colData(bioc_result)$seurat_clusters
-names(cluster_identities) <- colnames(bioc_result)
-result_metadata <- S4Vectors::metadata(bioc_result)$geneticumap
-optimization_parameters <- result_metadata$parameters
-fitness_evolution <- result_metadata$fitness_evolution
-markers <- result_metadata$markers
-
-print(utils::head(umap_coordinates, 5))
-print(utils::head(cluster_identities, 5))
-print(utils::head(fitness_evolution))
+```{r inspect-geneticumap-result}
+optimization_parameters <- S4Vectors::metadata(bioc_result)$geneticumap$
+    parameters
 print(optimization_parameters)
-print(utils::head(markers))
 ```
 
-The exported plotting functions `plot_umap()` and `plot_fitness()` take the
-returned `SingleCellExperiment` directly. The UMAP plot uses its UMAP
-coordinates and cluster identities; the fitness plot uses the fitness of each
-generation from its metadata. Both return the static plot as ggplot object.
-
-```{r umap, fig.cap="UMAP by cluster identity"}
-plot_umap(bioc_result)
+```{r geneticumap-umap, fig.cap="Final UMAP from the geneticUMAP optimization"}
+geneticumap::plot_umap(bioc_result) +
+    ggplot2::ggtitle("geneticUMAP optimization")
 ```
 
-```{r fitness, fig.cap="Fitness by generation"}
-plot_fitness(bioc_result)
-```
-
-To save the created plots, pass the optional destination file paths.
-`plot_umap()` saves the static plot to `file_static` and an interactive (html)
-version, which shows the cluster of a cell and the top 20 marker genes of that
-cluster on hover, to `file_html`.
-The file extension of a static plot sets its format.
-
-```{r save-plots}
-plot_umap(bioc_result,
-    file_html = file.path(tempdir(), "geneticumap-umap.html"),
-    file_static = file.path(tempdir(), "geneticumap-umap.png"))
-plot_fitness(bioc_result,
-    file = file.path(tempdir(), "geneticumap-fitness.pdf"))
-```
+The short run above is for demonstration only. Its selected settings and UMAP
+should not be treated as an analysis recommendation; use at least max_iterations = 10, lambda = 10, and mu = 5 for a typical optimization run.
 
 ## References
 
