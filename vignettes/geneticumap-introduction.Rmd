@@ -168,6 +168,10 @@ geneticumap::plot_umap(bioc_result) +
     ggplot2::ggtitle("geneticUMAP optimization")
 ```
 
+```{r geneticumap-fitness, fig.cap="Fitness by generation"}
+geneticumap::plot_fitness(bioc_result)
+```
+
 The short run above is for demonstration only. Its selected settings and UMAP
 should not be treated as an analysis recommendation; use at least max_iterations = 10, lambda = 10, and mu = 5 for a typical optimization run.
 
