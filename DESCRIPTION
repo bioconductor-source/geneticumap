@@ -23,8 +23,6 @@ Description: The geneticumap package searches for single-cell clustering
     individual single-cell analysis steps. geneticUMAP uses a genetic algorithm
     to jointly optimize six pipeline parameters, preserving PCA-derived clusters
     in UMAP without requiring cell-type annotations.
-    comment = "This package is developed at the Institute of Medical Systems
-    Biology of Ulm University."
 License: MIT + file LICENSE
 Depends:
     R (>= 4.5.0)
