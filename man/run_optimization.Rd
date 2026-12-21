@@ -16,7 +16,8 @@ run_optimization(data_dir = NULL, se_object = NULL,
     umap_min_dist_max = 0.7, qc_nfeature_min = 200,
     qc_nfeature_max = 2500, qc_percent_mt_max = 5,
     mt_gene_pattern = "^MT-", qc_gene_min_cells = 3,
-    num_processes = min(lambda, parallelly::availableCores()))
+    num_processes = min(lambda, parallelly::availableCores()),
+    assay.type = "counts")
 }
 \arguments{
 \item{data_dir}{the optional directory with a .h5 file or 10X Genomics
@@ -25,7 +26,8 @@ matrix.mtx). If the directory contains .h5 files, the first one is read.
 This requires the package \code{hdf5r}.}
 
 \item{se_object}{the optional \code{SummarizedExperiment} object containing the
-count data.
+assay to analyze. The selected assay is converted to a sparse matrix for
+analysis.
 If provided, this takes precedence over \code{data_dir}.}
 
 \item{results_dir}{optional directory for result files. Files are written
@@ -104,6 +106,9 @@ detected to be retained}
 
 \item{num_processes}{the number of processes to run the fitness evaluation
 with - default is the minimum of number of individuals and available cores}
+
+\item{assay.type}{the assay in \code{se_object} to analyze; defaults to
+\code{"counts"}. Ignored when \code{data_dir} is used.}
 }
 \value{
 A \code{SingleCellExperiment} containing the optimized result, with the
@@ -112,6 +117,9 @@ in its \code{seurat_clusters} cell metadata, and the parameters, the fitness by
 generation and the marker genes of each cluster (as returned by
 \code{\link[Seurat:FindAllMarkers]{Seurat::FindAllMarkers()}})
 in its \code{geneticumap} metadata.
+With \code{SummarizedExperiment} input, the original object is retained and
+results are aligned by cell name. Other metadata, reduced dimensions, and
+alternative experiments are preserved.
 It can be passed directly to \code{\link[=plot_umap]{plot_umap()}} and
 \code{\link[=plot_fitness]{plot_fitness()}}.
 }
@@ -199,9 +207,8 @@ survival.
 \section{Dataset}{
 
 
-The dataset may be provided as \code{SummarizedExperiment} (parameter
-\code{se_object}) with a \code{counts} assay, or loaded from an h5 file or a 10X
-Genomics dataset (parameter \code{data_dir}).
+Use a \code{SummarizedExperiment} (\code{se_object}) or an h5/10X dataset
+(\code{data_dir}); select the \code{SummarizedExperiment} assay with \code{assay.type}.
 Both types are accepted by Seurat and read in by \code{Read10X(...)} /
 \code{Read10X_h5(...)} and \code{CreateSeuratObject(...)}.
 After loading of the dataset, quality control filtering is applied. Its
@@ -219,6 +226,9 @@ and \code{mt_gene_pattern} function parameters:
 The defaults are \code{qc_nfeature_min = 200}, \code{qc_nfeature_max = 2500},
 \code{qc_percent_mt_max = 5}, \code{mt_gene_pattern = "^MT-"}, and
 \code{qc_gene_min_cells = 3}.
+For a \code{SummarizedExperiment} input, QC-excluded cells and genes remain in
+the returned object; excluded cells have \code{NA} cluster labels and UMAP
+coordinates.
 }
 
 \section{Seurat Pipeline Execution}{
@@ -291,6 +301,6 @@ run_optimization(data_dir = data_dir, results_dir = results_dir_1, mu = 2,
 # run simple example with single process and fix dimensionality
 results_dir_2 <- file.path(tempdir(), "geneticumap-example-2")
 run_optimization(data_dir = data_dir, results_dir = results_dir_2,
-    dimensionality_min = 6, dimensionality_max = 6,
-    num_processes = 1, max_iterations = 2)
+    dimensionality_min = 6, dimensionality_max = 6, mu = 2,
+    lambda = 4, num_processes = 1, max_iterations = 2)
 }

@@ -3,9 +3,12 @@ optimization_params <- c("scale_factor", "nfeatures", "dimensionality",
 
 # data loading - format check
 # detect inherited object and read counts
-load_count_data <- function(se_object=NULL, data_dir=NULL, gene_column) {
+load_count_data <- function(se_object=NULL, data_dir=NULL, gene_column,
+    assay.type = "counts") {
     if (!is.null(se_object)) {
-        counts <- SummarizedExperiment::assay(se_object, "counts") 
+        counts <- SummarizedExperiment::assay(se_object, assay.type)
+        if (!methods::is(counts, "dgCMatrix"))
+            counts <- methods::as(counts, "dgCMatrix")
     } else if (!is.null(data_dir)) {
         h5_file <- list.files(
             data_dir, pattern = "\\.h5$", full.names = TRUE)[1]
@@ -46,6 +49,21 @@ check_write_permissions <- function(directory) {
     }
 }
 
+# validates the input dataset and selected assay
+check_input_data <- function(se_object, data_dir, assay.type) {
+    checkmate::assert_string(assay.type, min.chars = 1)
+    if (!is.null(se_object)) {
+        checkmate::assert_class(se_object, "SummarizedExperiment")
+        if (!assay.type %in% SummarizedExperiment::assayNames(se_object))
+            stop(sprintf("'se_object' must contain a '%s' assay", assay.type),
+                call. = FALSE)
+    } else if (!is.null(data_dir)) {
+        checkmate::assert_directory_exists(data_dir)
+    } else {
+        stop("Either 'se_object' or 'data_dir' must be provided.")
+    }
+}
+
 # checks whether all parameters have valid data types and values
 check_parameter_validity <- function(se_object, data_dir, gene_column,
     max_iterations, mu, lambda, survival_strategy, probability_mutation,
@@ -53,16 +71,9 @@ check_parameter_validity <- function(se_object, data_dir, gene_column,
     resolution_min, umap_neighbors_min, umap_min_dist_min, scale_factor_max,
     nfeatures_max, dimensionality_max, resolution_max, umap_neighbors_max,
     umap_min_dist_max, num_processes, qc_nfeature_min, qc_nfeature_max,
-    qc_percent_mt_max, mt_gene_pattern, qc_gene_min_cells) {
-    if (!is.null(se_object)) {
-        checkmate::assert_class(se_object, "SummarizedExperiment")
-        if (!"counts" %in% SummarizedExperiment::assayNames(se_object))
-            stop("'se_object' must contain a 'counts' assay", call. = FALSE)
-    } else if (!is.null(data_dir)) {
-        checkmate::assert_directory_exists(data_dir)
-    } else {
-        stop("Either 'se_object' or 'data_dir' must be provided.")
-    }
+    qc_percent_mt_max, mt_gene_pattern, qc_gene_min_cells,
+    assay.type = "counts") {
+    check_input_data(se_object, data_dir, assay.type)
 
     checkmate::assert_int(gene_column, lower = 1)
     checkmate::assert_int(max_iterations, lower = 1)
@@ -164,7 +175,8 @@ check_and_create_config <- function(se_object, data_dir, gene_column,
     resolution_min, umap_neighbors_min, umap_min_dist_min, scale_factor_max,
     nfeatures_max, dimensionality_max, resolution_max, umap_neighbors_max,
     umap_min_dist_max, num_processes, qc_nfeature_min, qc_nfeature_max,
-    qc_percent_mt_max, mt_gene_pattern, qc_gene_min_cells) {
+    qc_percent_mt_max, mt_gene_pattern, qc_gene_min_cells,
+    assay.type = "counts") {
     check_parameter_validity(se_object, data_dir, gene_column, max_iterations,
         mu, lambda, survival_strategy, probability_mutation,
         adapt_mutation_rate, scale_factor_min, nfeatures_min,
@@ -172,7 +184,7 @@ check_and_create_config <- function(se_object, data_dir, gene_column,
         umap_neighbors_min, umap_min_dist_min, scale_factor_max, nfeatures_max,
         dimensionality_max, resolution_max, umap_neighbors_max,
         umap_min_dist_max, num_processes, qc_nfeature_min, qc_nfeature_max,
-        qc_percent_mt_max, mt_gene_pattern, qc_gene_min_cells)
+        qc_percent_mt_max, mt_gene_pattern, qc_gene_min_cells, assay.type)
 
     config <- create_config(gene_column, max_iterations, mu, lambda,
         survival_strategy, probability_mutation, adapt_mutation_rate,
@@ -185,9 +197,9 @@ check_and_create_config <- function(se_object, data_dir, gene_column,
 }
 
 internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
-    results_dir) {
+    results_dir, assay.type = "counts") {
     count_data <- load_count_data(se_object = se_object, data_dir = data_dir,
-        gene_column = config$evolution$gene_column)
+        gene_column = config$evolution$gene_column, assay.type = assay.type)
 
     # exchange data with socket workers
     parallelMap::parallelExport(objnames = c("get_umap_coords",
@@ -214,6 +226,31 @@ internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
         seurat = best_candidate$best.seurat,
         markers = best_candidate$best.markers,
         fitness_evolution = fitness_evolution))
+}
+
+# converts the optimization output and restores the original input object
+build_optimization_result <- function(result, se_object) {
+    result_sce <- Seurat::as.SingleCellExperiment(result$seurat)
+    if (!is.null(se_object)) {
+        seurat_sce <- result_sce
+        result_sce <- methods::as(se_object, "SingleCellExperiment")
+
+        clusters <- SummarizedExperiment::colData(seurat_sce)$seurat_clusters
+        SummarizedExperiment::colData(result_sce)$seurat_clusters <- clusters[
+            match(colnames(result_sce), colnames(seurat_sce))]
+
+        result_umap <- SingleCellExperiment::reducedDim(seurat_sce, "UMAP")
+        umap <- matrix(NA_real_, nrow = ncol(result_sce),
+            ncol = ncol(result_umap), dimnames = list(colnames(result_sce),
+                colnames(result_umap)))
+        umap[match(rownames(result_umap), rownames(umap)), ] <- result_umap
+        SingleCellExperiment::reducedDim(result_sce, "UMAP") <- umap
+    }
+    S4Vectors::metadata(result_sce)$geneticumap <- list(
+        parameters = result$parameters,
+        fitness_evolution = result$fitness_evolution,
+        markers = result$markers)
+    return(result_sce)
 }
 
 #' Optimizes UMAP-based clustering pipeline parameters for single-cell
@@ -292,9 +329,8 @@ internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
 #'
 #' @section Dataset:
 #'
-#' The dataset may be provided as `SummarizedExperiment` (parameter
-#' `se_object`) with a `counts` assay, or loaded from an h5 file or a 10X
-#' Genomics dataset (parameter `data_dir`).
+#' Use a `SummarizedExperiment` (`se_object`) or an h5/10X dataset
+#' (`data_dir`); select the `SummarizedExperiment` assay with `assay.type`.
 #' Both types are accepted by Seurat and read in by `Read10X(...)` /
 #' `Read10X_h5(...)` and `CreateSeuratObject(...)`.
 #' After loading of the dataset, quality control filtering is applied. Its
@@ -311,6 +347,9 @@ internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
 #' The defaults are `qc_nfeature_min = 200`, `qc_nfeature_max = 2500`,
 #' `qc_percent_mt_max = 5`, `mt_gene_pattern = "^MT-"`, and
 #' `qc_gene_min_cells = 3`.
+#' For a `SummarizedExperiment` input, QC-excluded cells and genes remain in
+#' the returned object; excluded cells have `NA` cluster labels and UMAP
+#' coordinates.
 #'
 #' @section Seurat Pipeline Execution:
 #'
@@ -367,8 +406,11 @@ internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
 #' matrix.mtx). If the directory contains .h5 files, the first one is read.
 #' This requires the package `hdf5r`.
 #' @param se_object the optional `SummarizedExperiment` object containing the
-#' count data.
+#' assay to analyze. The selected assay is converted to a sparse matrix for
+#' analysis.
 #' If provided, this takes precedence over `data_dir`.
+#' @param assay.type the assay in `se_object` to analyze; defaults to
+#' `"counts"`. Ignored when `data_dir` is used.
 #' @param results_dir optional directory for result files. Files are written
 #' only when this is supplied, and the directory is created if needed.
 #' @param gene_column the column of the gene names in the genes.tsv or
@@ -432,7 +474,8 @@ internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
 #'     umap_min_dist_max = 0.7, qc_nfeature_min = 200,
 #'     qc_nfeature_max = 2500, qc_percent_mt_max = 5,
 #'     mt_gene_pattern = "^MT-", qc_gene_min_cells = 3,
-#'     num_processes = min(lambda, parallelly::availableCores()))
+#'     num_processes = min(lambda, parallelly::availableCores()),
+#'     assay.type = "counts")
 #' @export
 #' @returns A `SingleCellExperiment` containing the optimized result, with the
 #' UMAP coordinates in its `"UMAP"` reduced dimensions, the cluster identities
@@ -440,6 +483,9 @@ internal_run_optimization <- function(config, se_object=NULL, data_dir=NULL,
 #' generation and the marker genes of each cluster (as returned by
 #' [Seurat::FindAllMarkers()])
 #' in its `geneticumap` metadata.
+#' With `SummarizedExperiment` input, the original object is retained and
+#' results are aligned by cell name. Other metadata, reduced dimensions, and
+#' alternative experiments are preserved.
 #' It can be passed directly to [plot_umap()] and
 #' [plot_fitness()].
 #' @examples
@@ -465,7 +511,8 @@ run_optimization <- function(data_dir = NULL, se_object = NULL,
     dimensionality_max = 50, resolution_max = 2, umap_neighbors_max = 50,
     umap_min_dist_max = 0.7, qc_nfeature_min = 200, qc_nfeature_max = 2500,
     qc_percent_mt_max = 5, mt_gene_pattern = "^MT-", qc_gene_min_cells = 3,
-    num_processes = min(lambda, parallelly::availableCores())) {
+    num_processes = min(lambda, parallelly::availableCores()),
+    assay.type = "counts") {
 
     config <- check_and_create_config(se_object, data_dir, gene_column,
         max_iterations, mu, lambda, survival_strategy, probability_mutation,
@@ -474,7 +521,7 @@ run_optimization <- function(data_dir = NULL, se_object = NULL,
         umap_min_dist_min, scale_factor_max, nfeatures_max, dimensionality_max,
         resolution_max, umap_neighbors_max, umap_min_dist_max, num_processes,
         qc_nfeature_min, qc_nfeature_max, qc_percent_mt_max, mt_gene_pattern,
-        qc_gene_min_cells)
+        qc_gene_min_cells, assay.type)
     message("Initializing optimization...")
 
     if (!is.null(results_dir)) {
@@ -494,15 +541,9 @@ run_optimization <- function(data_dir = NULL, se_object = NULL,
 
     result <- internal_run_optimization(
         config = config, se_object = se_object, data_dir = data_dir,
-        results_dir = results_dir)
+        results_dir = results_dir, assay.type = assay.type)
 
     parallelMap::parallelStop()  # stop socket workers
 
-    # Return result
-    result_sce <- Seurat::as.SingleCellExperiment(result$seurat)
-    S4Vectors::metadata(result_sce)$geneticumap <- list(
-        parameters = result$parameters,
-        fitness_evolution = result$fitness_evolution,
-        markers = result$markers)
-    return(result_sce)
+    return(build_optimization_result(result, se_object))
 }

@@ -78,8 +78,10 @@ can be set with `qc_nfeature_min`, `qc_nfeature_max`,
 
 ## Default Seurat workflow
 
-This standalone chapter follows the final UMAP workflow from the [Seurat PBMC3K
-guided clustering tutorial](https://satijalab.org/seurat/articles/pbmc3k_tutorial.html).
+This standalone chapter follows the final UMAP workflow from the
+[Seurat PBMC3K guided clustering tutorial][seurat-pbmc3k].
+[seurat-pbmc3k]: https://satijalab.org/seurat/articles/pbmc3k_tutorial.html
+
 It uses the package's example counts; the feature identifiers are anonymized,
 so mitochondrial-gene filtering is not biologically informative here.
 
@@ -121,7 +123,7 @@ seurat_default <- Seurat::RunUMAP(seurat_default, dims = 1:10,
     verbose = FALSE)
 ```
 
-```{r seurat-default-umap, fig.cap="Final UMAP from the default Seurat workflow"}
+```{r seurat-default-umap, fig.cap="Default Seurat UMAP"}
 Seurat::DimPlot(seurat_default, reduction = "umap", label = TRUE) +
     ggplot2::ggtitle("Seurat defaults")
 ```
@@ -134,7 +136,8 @@ default Seurat chapter can be omitted without changing this workflow.
 
 **Runtime note:** The settings below (`mu = 2`, `lambda = 4`, and three
 iterations) are intentionally small for a quick vignette example, not
-recommended analysis settings. For a real analysis, we recommend 10 iterations, lambda = 10 and mu = 5.
+recommended analysis settings. For a real analysis, we recommend 10 iterations,
+lambda = 10, and mu = 5.
 
 ```{r geneticumap-run, message=FALSE, warning=FALSE, results='hide'}
 optimization_dir <- system.file("extdata", "testdata",
@@ -146,10 +149,10 @@ optimization_data <- SingleCellExperiment::SingleCellExperiment(
 )
 bioc_result <- geneticumap::run_optimization(
     se_object = optimization_data,
-    mu = 2, # recommended: mu = 5 (set to 2 in this vignette only to reduce run time)
-    lambda = 4, # recommended: lambda = 10 (set to 4 in this vignette only to reduce run time)
-    max_iterations = 3, # recommended: max_iterations >= 10 (set to 3 in this vignette only to reduce run time)
-    num_processes = 1 # recommended: set to the number of available CPU cores for faster execution
+    mu = 2, # typical: 5
+    lambda = 4, # typical: 10
+    max_iterations = 3, # typical: at least 10
+    num_processes = 1 # increase to use more CPU cores
 )
 ```
 
@@ -173,7 +176,8 @@ geneticumap::plot_fitness(bioc_result)
 ```
 
 The short run above is for demonstration only. Its selected settings and UMAP
-should not be treated as an analysis recommendation; use at least max_iterations = 10, lambda = 10, and mu = 5 for a typical optimization run.
+should not be treated as an analysis recommendation. For a typical run, use
+at least `max_iterations = 10`, `lambda = 10`, and `mu = 5`.
 
 ## References
 

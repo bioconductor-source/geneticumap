@@ -82,7 +82,13 @@ plot_umap <- function(result, file_html = NULL, file_static = NULL) {
         stop("'result' has no 'seurat_clusters' cell metadata", call. = FALSE)
     }
     names(clusters) <- colnames(result)
-    seurat <- Seurat::as.Seurat(result)
+    assay_names <- SummarizedExperiment::assayNames(result)
+    counts_assay <- if ("counts" %in% assay_names) {
+        "counts"
+    } else {
+        assay_names[[1L]]
+    }
+    seurat <- Seurat::as.Seurat(result, counts = counts_assay, data = NULL)
     SeuratObject::Idents(seurat) <- clusters
     plot_umap_files(umap = SingleCellExperiment::reducedDim(result, "UMAP"),
         clusters = clusters,

@@ -101,14 +101,14 @@ result <- run_optimization(
   num_processes = 4
 )
 
-# Inspect the best identified parameter set and Seurat object
-print(result$parameters)
-result$seurat
-print(result$fitness_evolution)
+# Inspect the optimized result
+S4Vectors::metadata(result)$geneticumap$parameters
+SingleCellExperiment::reducedDim(result, "UMAP")
 ```
 
-Instead of a file path, you can provide a `SummarizedExperiment` (including
-`SingleCellExperiment`) with a `counts` assay using the `se_object` argument.
+Instead of a file path, provide a `SummarizedExperiment` (including
+`SingleCellExperiment`) with `se_object`. The assay defaults to `"counts"`;
+select another assay with `assay.type`.
 
 To write result files, also supply `results_dir`.
 
@@ -137,15 +137,17 @@ geneticUMAP accepts single-cell RNA-seq count data in these forms:
   `Seurat::Read10X()`.
 - HDF5 file (.h5): A directory containing a standard Cell Ranger HDF5 output
   file. Loaded via `Seurat::Read10X_h5()`.
-- `SummarizedExperiment` (including `SingleCellExperiment`): An object with a
-  `counts` assay. Pass it using `se_object` instead of `data_dir`.
+- `SummarizedExperiment` (including `SingleCellExperiment`): Pass the object
+  using `se_object`. The assay defaults to `"counts"` and can be selected with
+  `assay.type`.
 
-For `SummarizedExperiment` input, `run_optimization()` returns a
-`SingleCellExperiment` containing the optimized result. Its UMAP coordinates
-and cluster identities are available in the reduced dimensions and cell
-metadata; optimized parameters and fitness history are in
-`S4Vectors::metadata(result)$geneticumap`. For file-path input, it returns a
-list containing `parameters`, `seurat`, and `fitness_evolution`.
+`run_optimization()` returns a `SingleCellExperiment`. For container input, it
+retains the input rows, cells, metadata, reduced dimensions, and alternative
+experiments. The optimized UMAP and cluster labels are added to the object;
+parameters, fitness history, and marker genes are in
+`S4Vectors::metadata(result)$geneticumap`. Cells excluded by QC remain in the
+returned object with `NA` cluster labels and UMAP coordinates. Genes excluded
+from analysis remain in the input object.
 
 After loading, the pipeline applies dataset-agnostic quality control filtering:
 
@@ -155,7 +157,8 @@ After loading, the pipeline applies dataset-agnostic quality control filtering:
     - `nFeature_RNA < 2500`
     - `percent_mt < 5`
 
-These QC filters are hard-coded and apply to all datasets.
+QC thresholds can be configured with the `qc_*` and `mt_gene_pattern`
+arguments of `run_optimization()`.
 
 ## Explored Parameters
 

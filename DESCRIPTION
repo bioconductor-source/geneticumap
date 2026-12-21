@@ -22,7 +22,8 @@ Description: The geneticumap package searches for single-cell clustering
     Packages such as bluster, scran, scater/scuttle, SC3, and clustree support
     individual single-cell analysis steps. geneticUMAP uses a genetic algorithm
     to jointly optimize six pipeline parameters, preserving PCA-derived clusters
-    in UMAP without requiring cell-type annotations.
+    in UMAP without requiring cell-type annotations. It accepts
+    SummarizedExperiment input and returns results in a SingleCellExperiment.
 License: MIT + file LICENSE
 Depends:
     R (>= 4.5.0)
@@ -32,6 +33,7 @@ Imports:
     Seurat,
     BBmisc,
     checkmate,
+    methods,
     SeuratObject,
     SummarizedExperiment,
     SingleCellExperiment,
@@ -57,7 +59,7 @@ Roxygen: list(markdown = TRUE)
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 biocViews: GeneExpression, SingleCell, Transcriptomics, Clustering,
-    DimensionReduction, Preprocessing
+    DimensionReduction, Preprocessing, CellBiology, SystemsBiology
 URL: https://github.com/sysbio-bioinf/geneticumap
 BugReports: https://github.com/sysbio-bioinf/geneticumap/issues
 Config/roxygen2/version: 8.1.2
