@@ -151,7 +151,7 @@ bioc_result <- geneticumap::run_optimization(
     se_object = optimization_data,
     mu = 2, # typical: 5
     lambda = 4, # typical: 10
-    max_iterations = 3, # typical: at least 10
+    max_iterations = 3, # typical: 10
     num_processes = 1 # increase to use more CPU cores
 )
 ```
@@ -176,8 +176,8 @@ geneticumap::plot_fitness(bioc_result)
 ```
 
 The short run above is for demonstration only. Its selected settings and UMAP
-should not be treated as an analysis recommendation. For a typical run, use
-at least `max_iterations = 10`, `lambda = 10`, and `mu = 5`.
+should not be treated as an analysis recommendation. For a typical run, we
+recommend `max_iterations = 10`, `lambda = 10`, and `mu = 5`.
 
 ## References
 
@@ -198,10 +198,8 @@ redistribution with appropriate attribution.
 Dataset citation:
 10x Genomics (2016, May 26). 3k PBMCs from a Healthy Donor, Universal 3'
 dataset analyzed using Cell Ranger v1.1.0. 10x Genomics.
-Dataset catalog: https://www.10xgenomics.com/datasets
+Dataset catalog: https://www.10xgenomics.com/datasets ;
 Licence: https://creativecommons.org/licenses/by/4.0/
-Citation guidelines: https://www.10xgenomics.com/support
-The citation follows the format recommended by 10x Genomics.
 
 
 ## Session Information

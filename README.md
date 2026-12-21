@@ -73,7 +73,7 @@ parameter optimization in a comfortable interface without installation.
 
 ## Prerequisites & Installation
 
-Make sure [R](https://www.r-project.org/) ist installed on your system.
+Make sure [R](https://www.r-project.org/) is installed on your system.
 
 The program has several package dependencies that need to be installed first.
 
